@@ -12,7 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from groq import (
     APIConnectionError,
@@ -166,9 +166,24 @@ class SQLGenerator:
         self.schema_context = build_schema_context(schema_data)
         self.client = Groq(api_key=config.api_key, timeout=30.0)
 
-    def _build_system_prompt(self) -> str:
+    def _build_system_prompt(
+        self,
+        relevant_schema: Optional[Dict[str, Any]] = None,
+        entity_hints: Optional[List[str]] = None,
+    ) -> str:
         """Create strict instructions telling the LLM to output read-only MySQL SQL."""
-        db_name = self.schema_data.get("database_name", "the database")
+        active_schema = relevant_schema if relevant_schema else self.schema_data
+        schema_context = (
+            build_schema_context(active_schema)
+            if relevant_schema
+            else self.schema_context
+        )
+        db_name = active_schema.get("database_name", "the database")
+        hints_block = ""
+        if entity_hints:
+            bullet_hints = "\n".join(f"- {hint}" for hint in entity_hints)
+            hints_block = f"\n\nConfirmed Database Entity Hints:\n{bullet_hints}"
+
         return (
             f"You are an expert MySQL SQL generator for the database '{db_name}'.\n"
             "Your job is to convert a user's natural-language question into ONE valid, "
@@ -190,24 +205,35 @@ class SQLGenerator:
             "that do not exist in the schema, respond ONLY with:\n"
             f"   {INVALID_PREFIX} <short explanation>\n\n"
             "Database Schema:\n"
-            f"{self.schema_context}"
+            f"{schema_context}"
+            f"{hints_block}"
         )
 
-    def generate_sql(self, question: str) -> str:
+    def generate_sql(
+        self,
+        question: str,
+        relevant_schema: Optional[Dict[str, Any]] = None,
+        entity_hints: Optional[List[str]] = None,
+    ) -> str:
         """Generate a MySQL SELECT query from a natural-language question.
 
-        Note: This method NEVER executes SQL. All generated SQL must still pass
-        programmatic validation before execution.
+        Optionally accepts a focused schema subset and normalized entity hints
+        from Phase 4 Elasticsearch retrieval. Never executes SQL directly.
         """
         cleaned_question = question.strip()
         if not cleaned_question:
             raise InvalidQuestionError("Please enter a non-empty question.")
 
+        system_prompt = self._build_system_prompt(
+            relevant_schema=relevant_schema,
+            entity_hints=entity_hints,
+        )
+
         try:
             response = self.client.chat.completions.create(
                 model=self.config.model,
                 messages=[
-                    {"role": "system", "content": self._build_system_prompt()},
+                    {"role": "system", "content": system_prompt},
                     {"role": "user", "content": cleaned_question},
                 ],
                 temperature=0,

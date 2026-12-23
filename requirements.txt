@@ -16,3 +16,6 @@ sqlglot>=25.0
 
 # Phase 3: Automated testing framework
 pytest>=8.0,<10.0
+
+# Phase 4: Elasticsearch client for fuzzy search & intelligent schema retrieval
+elasticsearch>=8.0,<10.0

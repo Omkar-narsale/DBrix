@@ -90,6 +90,8 @@ def log_query_event(
     execution_duration_ms: Optional[float] = None,
     row_count: Optional[int] = None,
     result_warnings: Optional[List[str]] = None,
+    normalized_question: Optional[str] = None,
+    search_status: Optional[str] = None,
     extra_secrets: Optional[List[str]] = None,
     logger: Optional[logging.Logger] = None,
 ) -> dict[str, Any]:
@@ -102,6 +104,10 @@ def log_query_event(
     payload: dict[str, Any] = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "question": redact_secrets(question, extra_secrets),
+        "normalized_question": redact_secrets(normalized_question, extra_secrets)
+        if normalized_question
+        else None,
+        "search_status": search_status,
         "generated_sql": redact_secrets(generated_sql, extra_secrets)
         if generated_sql
         else None,
