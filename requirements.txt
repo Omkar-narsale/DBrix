@@ -1,0 +1,18 @@
+# Database stack (SQLAlchemy ORM/Core + PyMySQL pure-Python MySQL driver)
+SQLAlchemy>=2.0,<3.0
+PyMySQL>=1.1,<2.0
+
+# Required by PyMySQL for MySQL 8+ caching_sha2_password authentication
+cryptography>=42.0
+
+# Load environment variables from the .env file
+python-dotenv>=1.0,<2.0
+
+# Phase 2: Groq LLM API client for Text-to-SQL generation
+groq>=0.15,<2.0
+
+# Phase 2/3: SQL parser & AST validator for read-only safety checks
+sqlglot>=25.0
+
+# Phase 3: Automated testing framework
+pytest>=8.0,<10.0
